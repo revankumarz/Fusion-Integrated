@@ -365,6 +365,21 @@ Rulings on round 3, agreed by Student 1 and Student 2 on 2026-11-22:
   Enforced by `rules.check_event_after_club`, with a message giving the earliest date to
   enter; tested in `test_domain.py` and `test_journeys.py`.
 
+Rulings on round 4, agreed by Student 1 and Student 2 on 2026-12-03 (written, WhatsApp):
+
+- R4-05 (WF design ids): the WF design frozen in `f7b9608` (attempt 3) is kept. Prompt A for
+  WF was run seven times in fresh sessions; no run produced only spec ids, because every
+  Problem-Statement-cited case tests a function that `Workflows.md` lists under "Workflow
+  Exclusions", and the prompt may not be changed. In the frozen file, WF-GYM-01/02/03 are read
+  as BW-GYM-01/02/03; the cases citing BR-GYM ids and the Problem Statement are kept unchanged
+  and judged against the cited sentence. The full ruling is under "Design notes" in
+  `spec-tests/triage.md`.
+- R4-01 to R4-04 (spec test failures and skips): all nine `triage.md` rows were agreed with
+  no implementation defect. Six are test-implementation and one setup (the status taken from
+  `api-conventions.md` where the design names none). The UC-GYM-001 storage-failure skip is
+  covered by `test_concurrency.py::test_same_name_clubs_at_once_yield_one`. The BR-GYM-014
+  "inactive poll" skip is a spec ambiguity, read as "active means unexpired".
+
 Departures from the blueprint, confirmed by Student 2:
 
 > "I confirm departures 1–3. — Saroj Aman, 22 Nov 2026" (written, WhatsApp, 2026-11-22)
