@@ -71,11 +71,6 @@ def test_tc_uc_gym_001_alt(actors):
     assert r.status_code == 201
 
 
-@pytest.mark.skip(reason="NOT_AUTOMATED: no supported real storage outage interface; simulating database failure would mock the behavior under test.")
-def test_tc_uc_gym_001_exc():
-    """TC-UC-GYM-001-EXC; UC-GYM-001 Exception Flows."""
-
-
 def test_tc_uc_gym_002_main(actors, club, venues):
     """TC-UC-GYM-002-MAIN; UC-GYM-002 Main Success Scenario."""
     join(club, MEMBER)
@@ -255,8 +250,27 @@ def test_tc_uc_gym_009_main(actors, club):
 
 def test_tc_uc_gym_009_exc(actors, club):
     """TC-UC-GYM-009-EXC; UC-GYM-009 Exception Flows."""
-    r = actors.student(COORD).post(f"{API}/budget-requests/create", {"club_id": club.pk, "purpose": "Parts", "amount": "-1", "document_url": DRIVE}, format="json")
-    assert r.status_code == 422 and not BudgetRequest.objects.exists()
+    before = BudgetRequest.objects.count()
+    complete_request = {
+        "club_id": club.pk,
+        "purpose": "Parts",
+        "amount": "-1",
+        "document_url": DRIVE,
+        "description": "Motors",
+    }
+    response = actors.student(COORD).post(
+        f"{API}/budget-requests/create", complete_request, format="json"
+    )
+    assert response.status_code == 422
+    assert BudgetRequest.objects.count() == before
+
+    complete_request["amount"] = "10.00"
+    complete_request["document_url"] = ""
+    response = actors.student(COORD).post(
+        f"{API}/budget-requests/create", complete_request, format="json"
+    )
+    assert response.status_code == 422
+    assert BudgetRequest.objects.count() == before
 
 
 def test_tc_uc_gym_010_main(actors, club):

@@ -212,7 +212,7 @@ def test_gym_014(actors, club):
         format="json",
     )
     assert response.status_code == 201
-    vote = Vote.objects.get(pk=response.json()["id"])
+    vote = Vote.objects.get(poll_id=poll["id"], user_id=PLAIN)
     assert vote.poll_id == poll["id"] and vote.user_id == PLAIN
 
 
@@ -344,7 +344,7 @@ def test_gym_024(actors, club):
     response = actors.student(COORD).post(
         f"{API}/budget-requests/create",
         {"club_id": club.pk, "purpose": "Parts", "amount": "-1",
-         "document_url": DRIVE},
+         "document_url": DRIVE, "description": "Motors"},
         format="json",
     )
     assert response.status_code == 422
@@ -357,7 +357,7 @@ def test_gym_025(actors, club):
     response = actors.student(COORD).post(
         f"{API}/budget-requests/create",
         {"club_id": club.pk, "purpose": "Parts", "amount": "10.00",
-         "document_url": ""},
+         "document_url": "", "description": "Motors"},
         format="json",
     )
     assert response.status_code == 422

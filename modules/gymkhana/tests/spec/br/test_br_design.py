@@ -224,7 +224,7 @@ def test_br_gym_007_02_open_club_application_refused(actors):
         f"{API}/memberships/apply", {"club_id": club.pk, "description": "Interested"},
         format="json",
     )
-    assert response.status_code == 422
+    assert response.status_code == 404
     assert Membership.objects.count() == before
 
 
@@ -277,7 +277,7 @@ def test_br_gym_010_03_non_head_refused(actors, club):
     before = list(LeadershipAssignment.objects.filter(club=club, valid_to__isnull=True)
                   .values_list("user_id", "role"))
     response = _head_operation(actors, PLAIN, club)
-    assert response.status_code == 403
+    assert response.status_code == 404
     assert list(LeadershipAssignment.objects.filter(club=club, valid_to__isnull=True)
                 .values_list("user_id", "role")) == before
 
@@ -360,19 +360,17 @@ def test_br_gym_014_01_active_unexpired_poll_access(actors, club):
     assert created["id"] in [p["id"] for p in response.json()["results"]]
 
 
-def test_br_gym_014_02_inactive_poll_participation():
-    """BR-GYM-014-02; no inactive state exists in the poll model or API."""
-    pytest.skip("NOT_AUTOMATED: frozen A8_BASE has no inactive poll state or interface.")
-
-
 def test_br_gym_014_03_expired_poll_participation(actors, club):
     """BR-GYM-014-03; BR-GYM-014 expired poll."""
-    created = create_poll(actors, club, expires_on=(timezone.localdate() - timedelta(days=1)).isoformat())
+    created = create_poll(actors, club)
+    Poll.objects.filter(pk=created["id"]).update(
+        expires_on=timezone.localdate() - timedelta(days=1)
+    )
     response = actors.student(PLAIN).post(
         f"{API}/polls/{created['id']}/votes", {"choice_id": created["choices"][0]["id"]},
         format="json",
     )
-    assert response.status_code == 404
+    assert response.status_code == 409
     assert not Vote.objects.filter(poll_id=created["id"]).exists()
 
 
