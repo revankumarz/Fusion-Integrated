@@ -8,9 +8,12 @@ import {
 const CLUB = uniqueName("E2E Club");
 const DRIVE = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view";
 const POLL = uniqueName("E2E Poll");
-// A slot far enough ahead that reruns never collide with an earlier booking.
-const DAY = new Date(Date.now() + (30 + Math.floor(Math.random() * 300)) * 86_400_000)
-  .toISOString().slice(0, 10);
+const dayAhead = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+// A random day ahead. The dev database keeps every earlier run's bookings, so the booking
+// test moves on from this day when an earlier run already took its slot.
+const FIRST_DAY = 30 + Math.floor(Math.random() * 300);
+const DAY = dayAhead(FIRST_DAY);
 const now = new Date();
 const TODAY = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
   .map((n) => String(n).padStart(2, "0")).join("-");
@@ -20,9 +23,14 @@ test.describe.configure({ mode: "serial" });
 async function open(page: Page, role: Parameters<typeof actAs>[1], link: string) {
   await page.goto("/");
   await actAs(page, role);
-  await openModuleNav(page, "Gymkhana");
-  await sidebar(page).getByRole("link", { name: link, exact: true }).click();
-  await expect(page.getByRole("heading", { name: link, level: 2 })).toBeVisible();
+  const heading = page.getByRole("heading", { name: link, level: 2 });
+  // A role switch ends in AuthProvider's navigate("/"), which can land after this click and
+  // put the welcome screen back, so click again until the screen stays.
+  await expect(async () => {
+    await openModuleNav(page, "Gymkhana");
+    await sidebar(page).getByRole("link", { name: link, exact: true }).click();
+    await expect(heading).toBeVisible({ timeout: 2_000 });
+  }).toPass();
 }
 
 async function pickPerson(page: Page, label: string, username: string) {
@@ -94,12 +102,10 @@ test.describe("UC-GYM-005, 002, 003, 006, 009, 010: the Club Head", () => {
 
   test("books a session and an event, and an overlapping event is refused", async ({ page }) => {
     await open(page, "gymCoordinator", "Club Schedule");
-    for (const [button, start, end, status] of [
-      ["Book session", "10:00", "11:00", 201], ["Book event", "10:30", "12:00", 409],
-      ["Book event", "12:00", "13:00", 201],
-    ] as const) {
+    const dialog = page.getByRole("dialog");
+    const book = async (button: "Book session" | "Book event", day: string,
+      start: string, end: string) => {
       await page.getByRole("button", { name: button }).click();
-      const dialog = page.getByRole("dialog");
       await dialog.getByRole("textbox", { name: "Club" }).click();
       await page.getByRole("option", { name: CLUB }).click();
       if (button === "Book event") {
@@ -107,7 +113,7 @@ test.describe("UC-GYM-005, 002, 003, 006, 009, 010: the Club Head", () => {
       }
       await dialog.getByRole("textbox", { name: "Venue" }).click();
       await page.getByRole("option", { name: "LHTC 101" }).click();
-      await dialog.getByLabel("Date").fill(DAY);
+      await dialog.getByLabel("Date").fill(day);
       await dialog.getByLabel("Start time").fill(start);
       await dialog.getByLabel("End time").fill(end);
       await dialog.getByRole("textbox", { name: "Description" }).fill("E2E booking");
@@ -116,14 +122,28 @@ test.describe("UC-GYM-005, 002, 003, 006, 009, 010: the Club Head", () => {
       }
       const booked = posted(page, button === "Book event" ? "events" : "sessions");
       await dialog.getByRole("button", { name: "Book", exact: true }).click();
-      expect((await booked).status()).toBe(status);
-      if (status === 409) {
-        await expect(dialog.getByText(/is already booked/)).toBeVisible();
-        await dialog.getByRole("button", { name: "Cancel" }).click();
-      }
+      return (await booked).status();
+    };
+    const refused = async () => {
+      await expect(dialog.getByText(/is already booked/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    };
+
+    // Every run books the same times, so a day an earlier run used refuses the first booking.
+    let day = DAY;
+    for (let ahead = FIRST_DAY; ; ahead++) {
+      day = dayAhead(ahead);
+      const status = await book("Book session", day, "10:00", "11:00");
+      if (status === 201) break;
+      expect(status, `booking on ${day}`).toBe(409);
+      await refused();
+      expect(ahead, "a free day within the booking window").toBeLessThan(365);
     }
-    await expect(page.getByRole("row").filter({ hasText: DAY })).toHaveCount(2);
-    await expect(page.getByRole("row").filter({ hasText: DAY })
+    expect(await book("Book event", day, "10:30", "12:00")).toBe(409);
+    await refused();
+    expect(await book("Book event", day, "12:00", "13:00")).toBe(201);
+    await expect(page.getByRole("row").filter({ hasText: day })).toHaveCount(2);
+    await expect(page.getByRole("row").filter({ hasText: day })
       .filter({ hasText: "E2E Robo Race" })).toHaveCount(1);
   });
 

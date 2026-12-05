@@ -609,3 +609,35 @@ current measurements; no module code changed.
 - RQ1-04 (report dates and spec results stale): the opening paragraph and sections 1, 2, 3, 6,
   7 and 8 now name the date and commit each measurement covers, and section 1 shows the spec
   suites passing.
+
+Round 5, reviewing commit `20d3bdf`:
+
+| Spec | Arch | Code | Security | Backend tests | E2E | Frontend | Ops | Hygiene |
+|---|---|---|---|---|---|---|---|---|
+| 9 | 10 | 10 | 10 | 10 | 7 | 10 | 10 | 10 |
+
+Verdict: not yet, 2 findings. R5-02 (the WF design tests cite `WF-GYM-01/02/03`, which the spec
+does not contain; its ids are `BW-GYM-01/02/03`) is in the spec tests, which are Student 2's,
+and was handed to Student 2. Fixed by Student 1:
+
+- R5-01 (`make e2e` intermittent; the same failure as round 4's first run): the cause is a race,
+  not a flake. `AuthProvider.switchRole` ends in `navigate("/")` once its `PATCH /me` resolves,
+  while `actAs` moves on as soon as it sees that response, so the sidebar click could land first
+  and be sent back to the welcome screen. `open()` in `journeys.spec.ts` now clicks inside
+  `expect(...).toPass()` until the screen's heading stays. A second cause found while repeating
+  the runs: the booking test picked a random day 30–329 days ahead, but the dev database keeps
+  every run's bookings (24 days already held a 10:00 booking at LHTC 101, about a 7% clash
+  each run), so it got 409 on its first booking. It now moves to the next day when the first
+  booking is refused. That path was forced once by pinning the start to a held day: one 409,
+  then 25 passed.
+
+Gates after these fixes (2026-12-05, `20d3bdf` plus the `journeys.spec.ts` change): `make check`
+exit 0 (864 passed, 0 failed, 0 skipped); `make check-client` 82 passed; coverage 99.89%
+(`TOTAL 1652 1 234 1`) and domain 100%; deploy check `no issues (2 silenced)`; spec suites
+FR 34, UC 29, BR 45, WF 27, all passing; reference script 77 ids; AI-name and skip greps print
+nothing. `make e2e`, each run on the same servers: before the day fix, 5 runs gave 4 × 25 passed
+and 1 clash (409); after it, 5 runs gave 3 × 25 passed and 2 failures that were 429s from
+`gymkhana_write` (60/hour per user), because ten back-to-back runs as one Club Head exceed it.
+That is the limit working, not a flake. With fresh servers, the forced run and 3 more runs gave
+4 × 25 passed, with 0 responses of 5xx or 429. More than about four full runs an hour as the
+same accounts will meet the limit again.
