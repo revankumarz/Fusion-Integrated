@@ -1,38 +1,56 @@
 # Gymkhana: quality report
 
-Sections 1, 2 and 3, the `make e2e` result in section 8, and the fresh-install and deploy
-re-run at the end of section 12 come from runs made on 2026-11-28 after the round-3 fixes, the
-last code change. Sections 4, 5 and 9, section 7's IAM seed and first HTTP action, and section
-8's hand walkthrough and server logs are from 2026-11-22 at `6d303c1`. "Not run" means not run,
-with the reason; nothing here is inferred.
+Sections 1, 2 and 3, the `make e2e` result and read replay in section 8, the live probes in
+section 6, and the fresh install in section 7 were re-run on 2026-12-05 at `2d20d11`
+("Q1 triage"), with PostgreSQL, the IAM on 8001 and `make dev` on 8002 all running. The last
+module code change is `ed375ef` (2026-11-28); the commits after it change only spec tests,
+`triage.md` and this report. Sections 4, 5 and 9, section 7's IAM seed, and section 8's hand
+walkthrough are from 2026-11-22 at `6d303c1`. "Not run" means not run, with the reason;
+nothing here is inferred.
 
 ## 1. `make check` and `make check-client`
 
+Run on 2026-12-05 at `2d20d11`:
+
 ```
-$ make check            # exit 2: only the 7 open spec-test failures (triage.md)
+$ make check            # exit 0
 Contracts: 5 kept, 0 broken.          (incl. "Layering inside gymkhana KEPT")
 no cross-module foreign keys
 all contract getters are plural
 nav items and client routes agree
 permission manifest matches the registries
 openapi schema matches the code
-$ .venv/bin/python -m pytest -q --junitxml=…   # the suite make check runs
-839 cases: 830 passed, 7 failed, 2 skipped
-  all 9 non-passing cases are in modules/gymkhana/tests/spec/, the same 9 as the baseline
+$ .venv/bin/python -m pytest -q --junitxml=…   # the suite make check runs, exit 0
+864 cases: 864 passed, 0 failed, 0 skipped
+  includes the 135 spec tests (FR 34, UC 29, BR 45, WF 27), all passing
 
 $ make check-client     # exit 0
  Test Files  14 passed (14)
       Tests  82 passed (82)
-✓ built in 3.64s
+✓ built in 4.40s
 
 $ make e2e              # exit 0, IAM on 8001 and make dev on 8002
-  25 passed (25.7s)        0 responses of 5xx in the make dev log (after the R4-06 fixes; see section 12)
+  25 passed (28.4s)        94 requests in the make dev log during the run, 0 of them 5xx
+
+$ DJANGO_SETTINGS_MODULE=config.settings.prod … manage.py check --deploy --fail-level WARNING
+System check identified no issues (2 silenced).
 ```
+
+The first `make e2e` attempt that day stopped in global setup: the IAM's five-logins-a-minute
+limit answered 429 while the stored sign-ins from 2026-11-28 were being renewed. It was run
+again after a minute, with no change, and gave the result above.
+
+The review's greps, at `2d20d11`: the AI-name grep over commit messages, the instruction-file
+diff grep, the AI-name grep over the module's files and the skipped-test grep print nothing;
+commit authors are only `revankumarz` and `Saroj Aman`; the reference script writes 77 ids and
+`git status --porcelain` is empty afterwards.
 
 The module's largest chunk is `MyClubsPage` at 3.75 kB gzip; all six pages, `routes` and
 `hooks` together are under 20 kB gzip, inside the 150 kB budget.
 
 ## 2. Coverage (Step 5.14)
+
+Run on 2026-12-05 at `2d20d11` (both exit 0; 277 passed each time):
 
 ```
 $ pytest modules/gymkhana --ignore=modules/gymkhana/tests/spec --cov=modules/gymkhana --cov-branch --cov-fail-under=90
@@ -67,7 +85,7 @@ generation reaches (and `make schema-check` exercises it). No `# pragma: no cove
 | test_client_route_guards.py | 3 | every route guarded by its nav item's permission |
 | **Total** | **277** | |
 
-Counted from the junit file of the run in section 1 (spec tests excluded). Journey tests by
+Counted from the junit file of the coverage run in section 2 on 2026-12-05 (spec tests excluded). Journey tests by
 the use case their name starts with (main flows that span two use cases
 are named for both): UC-GYM-001 5, UC-GYM-001+011 1, UC-GYM-002 4, UC-GYM-003 3,
 UC-GYM-004 4, UC-GYM-004+005 1, UC-GYM-005 3, UC-GYM-006 2, UC-GYM-006+007 1,
@@ -125,6 +143,32 @@ runs out of 3.
 | New dependencies | None |
 | Deploy check, production settings | `System check identified no issues (2 silenced).` (the 2 predate this module) |
 
+### Live probes over HTTP (2026-12-05, `2d20d11`)
+
+Against the working database through a server on port 8012, with the real IAM. Each account
+signed in, took `csrf_token`, and switched to the role shown; every write sent is one the
+server must refuse.
+
+| Who | Request | Status | Why |
+|---|---|---|---|
+| anonymous | `GET gymkhana/clubs` | 401 | not signed in |
+| plain student stu00001 | `POST clubs/create` | 403 | lacks `gymkhana.club.create` |
+| plain student | `POST clubs/1/approve` | 403 | lacks `gymkhana.club.approve` |
+| plain student | `POST memberships/approve {"ids":[1]}` | 200, item 1 `refused` / `not_found` | the batch answers per item; leads no club, so nothing changed |
+| plain student | `GET event-reports/1` | 404 | outside their scope |
+| Club Head stu00002 | `GET memberships?club=abc` | 400 | not an integer |
+| Club Head | `GET memberships?club=99999999999999999999999` | 200, empty | oversized id: no 500, no rows |
+| Club Head | `GET memberships?club=999999`, `polls/managed?club=-1` | 200, empty | a filter on a club they do not lead returns no rows |
+| Club Head | `POST sessions` with a club not led and missing fields | 400 | validation before scope |
+| Club Head | `POST polls/create {"club_id":"x","question":[],"expires_at":"9999-99-99"}` | 400 | wrong types and a bad date |
+| Club Head | `POST budget-requests/create {"amount":1e309,…}` | 400 | out-of-range amount |
+| faculty fac00001 | `GET event-reports/999999` | 404 | no such report in scope |
+| faculty | `GET clubs`, `POST clubs/create` | 403, 403 | module granted, permission not |
+
+The server log for these 18 requests has 0 responses of 5xx. A list filter on another club
+answers an empty 200, not 404: it is a filter over the caller's own scoped rows, and no row
+leaks. The 404 rule applies to a record addressed by id, as `event-reports/<id>` shows.
+
 ## 7. Fresh install (Step 7.8)
 
 Run on the throwaway `fusion_integrated_fresh` with `createdb`/`dropdb` (no Docker on this
@@ -176,10 +220,36 @@ POST gymkhana/clubs/1/approve -> 200 status confirmed
 The server was then stopped and the database dropped (`dropdb … fusion_integrated_fresh`;
 `pg_database` count for it afterwards: 0).
 
+**Re-run on 2026-12-05 at `2d20d11`**, as one shell command with `DB_NAME=fusion_integrated_fresh`
+on every line (`dropdb --if-exists` through the second readiness run; the IAM was already
+seeded and stf00063 already held `Student Admin`):
+
+```
+Applying gymkhana.0001_initial... OK  |  Unapplying gymkhana.0001_initial... OK  |  Applying gymkhana.0001_initial... OK
+gymkhana: registered but NOT active — 1 prerequisite(s) unmet:
+    No Gymkhana venue list is in effect. Run `manage.py seed_gymkhana_venues --venue "<name>" ...` …
+CommandError: gymkhana is not ready: 1 prerequisite(s) unmet.        (readiness exit=1)
+Venue list 1 takes effect 2026-12-05 13:54: LHTC 101, Open Air Theatre
+  registered gymkhana (active)
+gymkhana is ready.                                                    (readiness exit=0)
+```
+
+Then a server on the fresh database at 8012: sign in as stf00063, the first read, and one
+write without `X-CSRF-Token`:
+
+```
+[05/Dec/2026 13:55:01] "POST /api/v1/auth/login HTTP/1.1" 200 91
+[05/Dec/2026 13:55:01] "GET /api/v1/me HTTP/1.1" 200 648
+[05/Dec/2026 13:55:01] "GET /api/v1/gymkhana/clubs HTTP/1.1" 200 42
+[05/Dec/2026 13:55:01] "POST /api/v1/gymkhana/clubs/create HTTP/1.1" 403 222
+```
+
+Server stopped, database dropped; `pg_database` count for it afterwards: 0.
+
 ## 8. Browser walkthrough (Step 6.9)
 
 Automated in a real browser (Chromium, Playwright) against the real IAM and `make dev`:
-`make e2e` → **25 passed** on 2026-11-28, 15 of them Gymkhana's. UC-GYM-003's main flow is
+`make e2e` → **25 passed** on 2026-11-28 and again on 2026-12-05 at `2d20d11`, 15 of them Gymkhana's. UC-GYM-003's main flow is
 completed in the browser: the Club Head books an event (201) and sees it in the schedule. The spec fails on any uncaught page
 error, console error or 5xx, so "passed" also means none of those happened.
 
@@ -304,6 +374,23 @@ Defects the E2E run found, each fixed with a test that fails without the fix:
 - Re-picking the current leader deselected them (`allowDeselect` now off).
 
 The role-switch defect found during this run is outside the module; see section 10.
+
+### Read replay (2026-12-05, `2d20d11`)
+
+One read per row, replayed through a server on 8012 against the working database: sign in,
+`PATCH /api/v1/me` to the row's role with the `X-CSRF-Token`, then the read. No other write.
+Every status matches the line pasted above; sizes differ because the database now holds the
+e2e runs' data.
+
+```
+[05/Dec/2026 13:55:58] "GET /api/v1/gymkhana/clubs HTTP/1.1" 200 9239         Student Admin, stf00063
+[05/Dec/2026 13:56:11] "GET /api/v1/gymkhana/clubs HTTP/1.1" 200 9341         applicant, stu00004
+[05/Dec/2026 13:56:25] "GET /api/v1/gymkhana/me/clubs HTTP/1.1" 200 4863      Club Head, stu00002
+[05/Dec/2026 13:56:40] "GET /api/v1/gymkhana/polls HTTP/1.1" 200 3990         voter, stu00004
+[05/Dec/2026 13:56:53] "GET /api/v1/gymkhana/event-reports HTTP/1.1" 200 5081 councillor, fac00001
+[05/Dec/2026 13:57:07] "GET /api/v1/gymkhana/clubs HTTP/1.1" 200 9239         plain student, stu00001
+[05/Dec/2026 13:57:21] "GET /api/v1/gymkhana/clubs HTTP/1.1" 403 166          faculty, fac00001
+```
 
 ## 9. Scheduled task run by hand
 
@@ -501,3 +588,24 @@ link never navigated, with no `me/clubs` request in the server log, and the page
 welcome screen) and 6 tests that did not run after it; the next run, with fresh servers, gave
 25 passed (25.7s), with 0 responses of 5xx. Both runs are reported; the first is treated as a
 flake, not fixed.
+
+Round Q1 (Student 2's first review, 2026-12-03 to 2026-12-04), reviewing commit `2d20d11`:
+
+| Spec | Arch | Code | Security | Backend tests | E2E | Frontend | Ops | Hygiene |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 10 | 10 | 7 | 7 | 7 | 10 | 7 | 10 |
+
+Verdict: not yet, 4 Major findings. PostgreSQL, the IAM and `make dev` were not running in the
+review's environment, so it could not run the database-backed gates. Every finding asked for
+current measurements; no module code changed.
+
+- RQ1-01 (security probes not verifiable): run on 2026-12-05 with every service up. Live HTTP
+  probes are in section 6, the fresh install and its CSRF refusal in section 7.
+- RQ1-02 (backend tests, coverage and spec suites not verifiable): re-run on 2026-12-05 at
+  `2d20d11`. `make check` exit 0 (864 passed, 0 failed, 0 skipped), coverage 99.89% and 100%,
+  spec suites FR 34, UC 29, BR 45, WF 27 all passing (sections 1 and 2).
+- RQ1-03 (`make e2e` not verifiable): 25 passed on 2026-12-05 at `2d20d11`, 0 responses of 5xx
+  (section 1), and every walkthrough row's read replayed with a matching status (section 8).
+- RQ1-04 (report dates and spec results stale): the opening paragraph and sections 1, 2, 3, 6,
+  7 and 8 now name the date and commit each measurement covers, and section 1 shows the spec
+  suites passing.
