@@ -61,7 +61,7 @@ def report_body(club_id, **changes):
 
 
 def test_gym_001(actors):
-    """GYM-001; WF-GYM-03 transition 1 / UC-GYM-001."""
+    """GYM-001; BW-GYM-03 transition 1 / UC-GYM-001."""
     response = actors.admin().post(f"{API}/clubs/create", club_body(), format="json")
     assert response.status_code == 201
     club = Club.objects.get(pk=response.json()["id"])
@@ -71,7 +71,7 @@ def test_gym_001(actors):
 
 
 def test_gym_002(actors):
-    """GYM-002; WF-GYM-03 transition 2 / UC-GYM-011."""
+    """GYM-002; BW-GYM-03 transition 2 / UC-GYM-011."""
     club = make_club("WF Pending", status=sm.OPEN)
     response = actors.admin().post(f"{API}/clubs/{club.pk}/approve")
     assert response.status_code == 200
@@ -110,7 +110,7 @@ def test_gym_005(actors):
 
 
 def test_gym_006(actors, club):
-    """GYM-006; WF-GYM-01 transition 1 / UC-GYM-004."""
+    """GYM-006; BW-GYM-01 transition 1 / UC-GYM-004."""
     response = actors.student(PLAIN).post(
         f"{API}/memberships/apply", {"club_id": club.pk, "description": "Achievements"},
         format="json",
@@ -156,7 +156,7 @@ def test_gym_009(actors, club, other_club):
 
 
 def test_gym_010(actors, club):
-    """GYM-010; WF-GYM-01 transition 2 / UC-GYM-005."""
+    """GYM-010; BW-GYM-01 transition 2 / UC-GYM-005."""
     membership = join(club, PLAIN, status=sm.OPEN)
     response = actors.student(COORD).post(
         f"{API}/memberships/approve", {"ids": [membership.pk], "remarks": "Welcome"},
@@ -180,7 +180,7 @@ def test_gym_011(actors, club, other_club):
 
 
 def test_gym_012(actors, club):
-    """GYM-012; WF-GYM-02 transition 1 / UC-GYM-006."""
+    """GYM-012; BW-GYM-02 transition 1 / UC-GYM-006."""
     join(club, MEMBER)
     response = actors.student(COORD).post(
         f"{API}/polls/create", poll_body(club.pk), format="json"
@@ -203,7 +203,7 @@ def test_gym_013(actors, club):
 
 
 def test_gym_014(actors, club):
-    """GYM-014; WF-GYM-02 transition 2 / UC-GYM-007."""
+    """GYM-014; BW-GYM-02 transition 2 / UC-GYM-007."""
     poll = actors.student(COORD).post(
         f"{API}/polls/create", poll_body(club.pk), format="json"
     ).json()
