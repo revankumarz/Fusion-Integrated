@@ -26,6 +26,10 @@ Student 1's commit the baseline ran on (hash): 6d303c1 (not a 10/10 commit: revi
 | Q2 | UC | 29 | 29 | 0 | 0 | 79.5 | 44.4 |
 | Q2 | BR | 45 | 45 | 0 | 0 | 78.2 | 45.3 |
 | Q2 | WF | 27 | 27 | 0 | 0 | 77.7 | 43.2 |
+| Q3 | FR | 34 | 34 | 0 | 0 | 80.3 | 45.7 |
+| Q3 | UC | 29 | 29 | 0 | 0 | 79.5 | 44.4 |
+| Q3 | BR | 45 | 45 | 0 | 0 | 78.2 | 45.3 |
+| Q3 | WF | 27 | 27 | 0 | 0 | 77.7 | 43.2 |
 
 ## Failures and skips
 | Test id | Source id | Strategies | Category | Evidence | Outcome (fixing commit, covering test, or agreed reading with the spec sentence) |
