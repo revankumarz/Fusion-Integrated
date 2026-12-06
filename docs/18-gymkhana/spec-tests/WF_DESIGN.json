@@ -1,7 +1,7 @@
 [
   {
     "test_id": "GYM-001",
-    "source_id": "WF-GYM-03 transition 1 / UC-GYM-001",
+    "source_id": "BW-GYM-03 transition 1 / UC-GYM-001",
     "purpose": "Create an open club with valid required data and assignments.",
     "preconditions": ["Student Admin is authenticated.", "The coordinator and co-coordinator are valid students.", "The Club Faculty Councillor is valid faculty.", "The category is Technical, Sports, or Cultural."],
     "action_or_input": "Student Admin creates a club with the required data and valid assignments.",
@@ -10,7 +10,7 @@
   },
   {
     "test_id": "GYM-002",
-    "source_id": "WF-GYM-03 transition 2 / UC-GYM-011",
+    "source_id": "BW-GYM-03 transition 2 / UC-GYM-011",
     "purpose": "Confirm an open club under Student Admin control.",
     "preconditions": ["An open club exists.", "Student Admin is authenticated."],
     "action_or_input": "Student Admin approves the club.",
@@ -46,7 +46,7 @@
   },
   {
     "test_id": "GYM-006",
-    "source_id": "WF-GYM-01 transition 1 / UC-GYM-004",
+    "source_id": "BW-GYM-01 transition 1 / UC-GYM-004",
     "purpose": "Apply for membership in a confirmed club.",
     "preconditions": ["A confirmed club exists.", "The student has no application to that club."],
     "action_or_input": "The student applies to the club.",
@@ -82,7 +82,7 @@
   },
   {
     "test_id": "GYM-010",
-    "source_id": "WF-GYM-01 transition 2 / UC-GYM-005",
+    "source_id": "BW-GYM-01 transition 2 / UC-GYM-005",
     "purpose": "Approve an open membership application as the applicable Club Head.",
     "preconditions": ["A membership application is open.", "The actor is the applicable Club Head for the club."],
     "action_or_input": "The Club Head approves the application.",
@@ -100,7 +100,7 @@
   },
   {
     "test_id": "GYM-012",
-    "source_id": "WF-GYM-02 transition 1 / UC-GYM-006",
+    "source_id": "BW-GYM-02 transition 1 / UC-GYM-006",
     "purpose": "Create a poll with at least two choices and selected target groups.",
     "preconditions": ["The actor is the applicable Club Head.", "Valid target groups are available."],
     "action_or_input": "The Club Head creates a poll with at least two choices and selects target groups.",
@@ -118,7 +118,7 @@
   },
   {
     "test_id": "GYM-014",
-    "source_id": "WF-GYM-02 transition 2 / UC-GYM-007",
+    "source_id": "BW-GYM-02 transition 2 / UC-GYM-007",
     "purpose": "Record one vote from an eligible targeted student in an active poll.",
     "preconditions": ["The poll is active and unexpired.", "The student belongs to the poll's target audience.", "The student has not voted in the poll."],
     "action_or_input": "The student submits a vote.",

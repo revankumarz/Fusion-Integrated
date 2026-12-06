@@ -10,6 +10,8 @@ Student 1's commit the baseline ran on (hash): 6d303c1 (not a 10/10 commit: revi
 - WF: Prompt A ran seven times in fresh sessions and every attempt failed the source_id check (1 and 6 empty; 2 and 4 cited Problem Statement sections; 5 cited the Problem Statement in 15 of 31 cases; 7, run with high reasoning effort, in 16 of 35; 3 wrote WF-GYM-0x for the spec's BW-GYM-0x). Attempt 3 was frozen unchanged in f7b9608.
 - Ruling on R4-05, agreed by Student 1 and Student 2 on 2026-12-03: the WF design frozen in f7b9608 (attempt 3) is accepted as the WF design, although it fails the source_id check. Every Problem-Statement-cited case in attempts 2, 4, 5 and 7 tests a function that Workflows.md lists under "Workflow Exclusions" (bookings, leadership change, budget requests, event reports); the prompt's "use the Problem Statement" and "do not omit an explicit test obligation" lead the model to cover them, and they have no workflow id, so a further re-run is not expected to pass without changing the prompt or its inputs, which the rules do not allow. In the frozen file, WF-GYM-01/02/03 (6 cases) are read as BW-GYM-01/02/03; the 11 cases citing BR-GYM ids and the 10 citing the Problem Statement are kept as frozen and judged against the cited rule or sentence. — T Revan Kumar (Student 1), 2026-12-03; Saroj Aman (Student 2), 2026-12-03
 - Round 5, R5-02: the test citations now use the spec's BW-GYM-01/02/03 ids.
+- Q3, RQ3-01: WF_DESIGN.json source_ids now use the spec's BW-GYM-01/02/03 ids (6 cases); no other field changed, so the tests already match.
+- Q4 results ran on commit: RQ3 fix (this commit).
 
 ## Results
 | Run | Strategy | Cases | Passed | Failed | Skipped | Line % | Branch % |
@@ -30,6 +32,10 @@ Student 1's commit the baseline ran on (hash): 6d303c1 (not a 10/10 commit: revi
 | Q3 | UC | 29 | 29 | 0 | 0 | 79.5 | 44.4 |
 | Q3 | BR | 45 | 45 | 0 | 0 | 78.2 | 45.3 |
 | Q3 | WF | 27 | 27 | 0 | 0 | 77.7 | 43.2 |
+| Q4 | FR | 34 | 34 | 0 | 0 | 80.3 | 45.7 |
+| Q4 | UC | 29 | 29 | 0 | 0 | 79.5 | 44.4 |
+| Q4 | BR | 45 | 45 | 0 | 0 | 78.2 | 45.3 |
+| Q4 | WF | 27 | 27 | 0 | 0 | 77.7 | 43.2 |
 
 ## Failures and skips
 | Test id | Source id | Strategies | Category | Evidence | Outcome (fixing commit, covering test, or agreed reading with the spec sentence) |
