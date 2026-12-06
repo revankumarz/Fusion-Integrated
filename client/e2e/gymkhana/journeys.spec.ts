@@ -10,8 +10,7 @@ const DRIVE = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view";
 const POLL = uniqueName("E2E Poll");
 const dayAhead = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-// A random day ahead. The dev database keeps every earlier run's bookings, so the booking
-// test moves on from this day when an earlier run already took its slot.
+// Only the first day tried: earlier runs' bookings stay, so the booking test moves on past them.
 const FIRST_DAY = 30 + Math.floor(Math.random() * 300);
 const DAY = dayAhead(FIRST_DAY);
 const now = new Date();
@@ -24,8 +23,7 @@ async function open(page: Page, role: Parameters<typeof actAs>[1], link: string)
   await page.goto("/");
   await actAs(page, role);
   const heading = page.getByRole("heading", { name: link, level: 2 });
-  // A role switch ends in AuthProvider's navigate("/"), which can land after this click and
-  // put the welcome screen back, so click again until the screen stays.
+  // A role switch's navigate("/") can land after this click and undo it, so click until it stays.
   await expect(async () => {
     await openModuleNav(page, "Gymkhana");
     await sidebar(page).getByRole("link", { name: link, exact: true }).click();

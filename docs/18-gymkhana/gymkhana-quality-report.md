@@ -1,16 +1,17 @@
 # Gymkhana: quality report
 
-Sections 1, 2 and 3, the `make e2e` result and read replay in section 8, the live probes in
-section 6, and the fresh install in section 7 were re-run on 2026-12-05 at `2d20d11`
-("Q1 triage"), with PostgreSQL, the IAM on 8001 and `make dev` on 8002 all running. The last
-module code change is `ed375ef` (2026-11-28); the commits after it change only spec tests,
-`triage.md` and this report. Sections 4, 5 and 9, section 7's IAM seed, and section 8's hand
+Sections 1, 2 and 3 were re-run on 2026-12-06 at `ff532d0` ("Q2 results") with the Q2 fixes
+applied (one comment-only change to `journeys.spec.ts`, one new test in `test_concurrency.py`).
+The read replay in section 8, the live probes in section 6 and the fresh install in section 7
+are from 2026-12-05 at `2d20d11` ("Q1 triage"). All were run with PostgreSQL, the IAM on 8001
+and `make dev` on 8002 running. The last module code change is `ed375ef` (2026-11-28); the
+commits after it change only tests, `triage.md` and this report. Sections 4, 5 and 9, section 7's IAM seed, and section 8's hand
 walkthrough are from 2026-11-22 at `6d303c1`. "Not run" means not run, with the reason;
 nothing here is inferred.
 
 ## 1. `make check` and `make check-client`
 
-Run on 2026-12-05 at `2d20d11`:
+Run on 2026-12-06 at `ff532d0` with the Q2 fixes:
 
 ```
 $ make check            # exit 0
@@ -21,26 +22,26 @@ nav items and client routes agree
 permission manifest matches the registries
 openapi schema matches the code
 $ .venv/bin/python -m pytest -q --junitxml=…   # the suite make check runs, exit 0
-864 cases: 864 passed, 0 failed, 0 skipped
+865 cases: 865 passed, 0 failed, 0 skipped
   includes the 135 spec tests (FR 34, UC 29, BR 45, WF 27), all passing
 
 $ make check-client     # exit 0
  Test Files  14 passed (14)
       Tests  82 passed (82)
-✓ built in 4.40s
+✓ built in 4.16s
 
 $ make e2e              # exit 0, IAM on 8001 and make dev on 8002
-  25 passed (28.4s)        94 requests in the make dev log during the run, 0 of them 5xx
+  25 passed (1.7m)         107 requests in the make dev log during the run, 0 of them 5xx
 
 $ DJANGO_SETTINGS_MODULE=config.settings.prod … manage.py check --deploy --fail-level WARNING
 System check identified no issues (2 silenced).
 ```
 
-The first `make e2e` attempt that day stopped in global setup: the IAM's five-logins-a-minute
-limit answered 429 while the stored sign-ins from 2026-11-28 were being renewed. It was run
-again after a minute, with no change, and gave the result above.
+The e2e global setup signs every test account in to the IAM, which allows five logins a
+minute; a run started within a minute of another can stop there with 429. Each run here
+started at least a minute after the last.
 
-The review's greps, at `2d20d11`: the AI-name grep over commit messages, the instruction-file
+The review's greps, on 2026-12-06: the AI-name grep over commit messages, the instruction-file
 diff grep, the AI-name grep over the module's files and the skipped-test grep print nothing;
 commit authors are only `revankumarz` and `Saroj Aman`; the reference script writes 77 ids and
 `git status --porcelain` is empty afterwards.
@@ -50,7 +51,8 @@ The module's largest chunk is `MyClubsPage` at 3.75 kB gzip; all six pages, `rou
 
 ## 2. Coverage (Step 5.14)
 
-Run on 2026-12-05 at `2d20d11` (both exit 0; 277 passed each time):
+Run on 2026-12-06 at `ff532d0` with the Q2 fixes (both exit 0; 278 passed each time; the
+module run repeated three times, the same total each time):
 
 ```
 $ pytest modules/gymkhana --ignore=modules/gymkhana/tests/spec --cov=modules/gymkhana --cov-branch --cov-fail-under=90
@@ -65,6 +67,10 @@ Required test coverage of 95% reached. Total coverage: 100.00%
 
 The one uncovered line is `OpenPollListView`'s `swagger_fake_view` guard, which only schema
 generation reaches (and `make schema-check` exercises it). No `# pragma: no cover` is used.
+Until Q2, `services/memberships.py:51-52` (the unique constraint refusing a duplicate
+application that slipped past the check) was reached only when the threaded race test happened
+to collide, so the total moved between runs; a test that forces that path now covers it every
+run.
 
 ## 3. Test counts
 
@@ -75,7 +81,7 @@ generation reaches (and `make schema-check` exercises it). No `# pragma: no cove
 | test_journeys.py | 44 | each use case through HTTP, with its alternate and exception flows |
 | test_privilege_escalation.py | 79 | both gates on all 22 endpoints, 401, role switch, CSRF, 429, 400 filters |
 | test_scoping_isolation.py | 10 | one club's or councillor's rows never reach another |
-| test_concurrency.py | 6 | real threads on a barrier: booking, application, vote, approvals, names |
+| test_concurrency.py | 7 | real threads on a barrier: booking, application, vote, approvals, names; the constraint behind a lost race |
 | test_query_budgets.py | 10 | same query count with 2 and 22 clubs, ≤ 8 per list |
 | test_notifications.py | 13 | the drain runs once, twice in a row, twice at once |
 | test_schedule.py | 3 | beat entry merged, task registered and routed |
@@ -83,9 +89,9 @@ generation reaches (and `make schema-check` exercises it). No `# pragma: no cove
 | test_commands.py | 9 | venue seeding, readiness, manual drain |
 | test_service_edges.py | 10 | refusals reachable only below the API |
 | test_client_route_guards.py | 3 | every route guarded by its nav item's permission |
-| **Total** | **277** | |
+| **Total** | **278** | |
 
-Counted from the junit file of the coverage run in section 2 on 2026-12-05 (spec tests excluded). Journey tests by
+Counted from the junit file of the coverage run in section 2 on 2026-12-06 (spec tests excluded). Journey tests by
 the use case their name starts with (main flows that span two use cases
 are named for both): UC-GYM-001 5, UC-GYM-001+011 1, UC-GYM-002 4, UC-GYM-003 3,
 UC-GYM-004 4, UC-GYM-004+005 1, UC-GYM-005 3, UC-GYM-006 2, UC-GYM-006+007 1,
@@ -641,3 +647,37 @@ and 1 clash (409); after it, 5 runs gave 3 × 25 passed and 2 failures that were
 That is the limit working, not a flake. With fresh servers, the forced run and 3 more runs gave
 4 × 25 passed, with 0 responses of 5xx or 429. More than about four full runs an hour as the
 same accounts will meet the limit again.
+
+Round 6, reviewing commit `ee58918`:
+
+| Spec | Arch | Code | Security | Backend tests | E2E | Frontend | Ops | Hygiene |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+
+Verdict: 10/10 in all nine dimensions, no findings.
+
+Round Q2 (Student 2's second review, 2026-12-06), reviewing commit `ff532d0`:
+
+| Spec | Arch | Code | Security | Backend tests | E2E | Frontend | Ops | Hygiene |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 10 | 8 | 10 | 10 | 10 | 10 | 7 | 10 |
+
+Verdict: not yet, 3 findings, all Student 1's. Fixed:
+
+- RQ2-01 and RQ2-02 (two comments in `journeys.spec.ts` spanned two lines): each is one line
+  now. Every comment and docstring in the module's own files was checked the same way; no
+  other one spans more than a line.
+- RQ2-03 (the review measured 99.79% with `services/memberships.py:51-52` missed; this report
+  said 99.89%): both numbers were real. Those lines only ran when the threaded race test's
+  applications collided, which depends on timing. `test_concurrency.py` now has a test that
+  makes the duplicate check miss the earlier row, so the unique constraint refuses it on every
+  run (it covers lines 51-52 on its own). Three module coverage runs in a row then gave the same
+  `TOTAL 1652 1 234 1`, 99.89% (section 2).
+
+Gates after these fixes (2026-12-06): `make check` exit 0 (865 passed, 0 failed, 0 skipped);
+`make check-client` 82 passed; coverage 99.89% and 100%; deploy check clean; spec suites
+FR 34, UC 29, BR 45, WF 27, all passing; reference script 77 ids; the greps print nothing;
+`make e2e` 25 passed with 0 responses of 5xx.
+
+The review's question on the Problem Statement's "v1.0" header (the other spec files say
+v1.1) is about the spec set, which neither student edits; the set is used as given.

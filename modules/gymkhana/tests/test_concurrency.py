@@ -4,9 +4,11 @@ from datetime import timedelta
 
 import pytest
 from django.db import connection
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from conftest import make_principal
+from core.api.exceptions import ConflictError
 from modules.gymkhana.models import Booking, Club, Membership, Vote
 from modules.gymkhana.services import bookings, clubs, memberships, polls
 from modules.gymkhana.tests.conftest import (
@@ -78,6 +80,19 @@ def test_br_gym_009_duplicate_applications_at_once_yield_one(directory):
     club = make_club()
     student = make_principal(user_id=PLAIN, permissions=STUDENT, modules=("gymkhana",))
     race(lambda: memberships.apply(actor=student, club_id=club.pk, description="x"))
+    assert Membership.objects.filter(club=club, user_id=PLAIN).count() == 1
+
+
+def test_br_gym_009_duplicate_past_the_check_is_refused_by_the_constraint(directory,
+                                                                          monkeypatch):
+    """The race above, made certain: the check misses the earlier row, the constraint does not."""
+    club = make_club()
+    student = make_principal(user_id=PLAIN, permissions=STUDENT, modules=("gymkhana",))
+    memberships.apply(actor=student, club_id=club.pk, description="x")
+    monkeypatch.setattr(QuerySet, "exists", lambda self: False)
+    with pytest.raises(ConflictError) as err:
+        memberships.apply(actor=student, club_id=club.pk, description="x")
+    assert err.value.code == "duplicate_application"
     assert Membership.objects.filter(club=club, user_id=PLAIN).count() == 1
 
 
