@@ -681,3 +681,24 @@ FR 34, UC 29, BR 45, WF 27, all passing; reference script 77 ids; the greps prin
 
 The review's question on the Problem Statement's "v1.0" header (the other spec files say
 v1.1) is about the spec set, which neither student edits; the set is used as given.
+
+Round Q3 (Student 2's third review, 2026-12-06), reviewing commit `db15260`:
+
+| Spec | Arch | Code | Security | Backend tests | E2E | Frontend | Ops | Hygiene |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 10 | 10 | 10 | 7 | 10 | 10 | 10 | 10 |
+
+Verdict: not yet, 1 finding. RQ3-01 (`WF_DESIGN.json` still wrote `WF-GYM-01/02/03` for the
+spec's `BW-GYM-01/02/03`) was Student 2's; fixed in `3b2fa64`, recorded in `triage.md`.
+
+Round Q4 (Student 2's fourth review, 2026-12-06), reviewing commit `3b2fa64`:
+
+| Spec | Arch | Code | Security | Backend tests | E2E | Frontend | Ops | Hygiene |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 10 | 10 | 10 | 10 | 10 | 10 | 7 | 10 |
+
+Verdict: not yet, 1 finding. RQ4-01: this report had no Q3 scorecard. The Q3 and Q4 scorecards
+are above now. Every gate on `3b2fa64` passed in that review and again in Student 1's own run
+(2026-12-06): `make check` 865 passed, `make check-client` 82 passed, coverage 99.89% and
+100%, spec suites FR 34, UC 29, BR 45, WF 27, `make e2e` 25 passed; this change is to this
+report only.
